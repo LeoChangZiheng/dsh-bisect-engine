@@ -1,4 +1,4 @@
-# Agent Control Plane — Jenkins Regression Bisect
+# DSH Bisect Engine — Jenkins Regression Bisect
 
 English | [中文](README.zh.md)
 
@@ -41,8 +41,8 @@ Commit history is split for traceability:
 ### Steps
 
 ```sh
-git clone https://github.com/LeoChangZiheng/dsh_plugin_.git agent-control-plane
-cd agent-control-plane
+git clone https://github.com/LeoChangZiheng/dsh-bisect-engine.git
+cd dsh-bisect-engine
 pnpm install
 pnpm run build
 ```

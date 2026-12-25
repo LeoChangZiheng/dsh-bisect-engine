@@ -1,4 +1,4 @@
-# Agent Control Plane — Jenkins 回归二分定位
+# DSH Bisect Engine — Jenkins 回归二分定位
 
 [English](README.md) | 中文
 
@@ -41,8 +41,8 @@
 ### 步骤
 
 ```sh
-git clone https://github.com/LeoChangZiheng/dsh_plugin_.git agent-control-plane
-cd agent-control-plane
+git clone https://github.com/LeoChangZiheng/dsh-bisect-engine.git
+cd dsh-bisect-engine
 pnpm install
 pnpm run build
 ```
