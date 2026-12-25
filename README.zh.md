@@ -1,96 +1,128 @@
-# DeepSeek Harness
+# Agent Control Plane — Jenkins 回归二分定位
 
 [English](README.md) | 中文
 
-DeepSeek Harness（`dsh`）是由 [DeepSeek AI](https://deepseek.com) 开发的开源 agent harness（智能体框架）。
+本项目是基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（dsh）的特定任务定制化开发，新增了一个由模型编排的 Jenkins 回归二分定位插件（`bisect_engine`）。它是一次由 agent 端到端驱动特定、边界明确的工程任务，以提升 CI 排障工作效率的尝试结果。
 
-它构建于**一切皆插件**的架构之上，由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512)。
+本仓库是一个自包含的源码快照：上游 dsh 运行时加上 `bisect_engine` 定制部分。克隆后安装、构建即可直接运行。
 
-文档：[https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
+## 1. 项目说明
 
-## 开发者预览
+`bisect_engine` 通过二分法定位引入 Jenkins 回归的输入参数（测试包版本或 commit）。职责划分如下：
 
-DeepSeek Harness 处于 _开发者预览_ 阶段，正在快速迭代。**未来将出现破坏兼容性的变更。**
+- **模型**负责编排整个循环：读取基准失败 build，围绕 `failing_test` 归纳失败特征基准，推导有序候选列表（首端 good、尾端 bad），查询 job 参数面，组装复现参数，触发构建，判定失败特征与基准的一致性，并确认到最小输入参数。
+- **插件内核**（`bisect_engine/kernel.js`）仅执行机械式的 Jenkins REST API（Remote Access API）IO：读取 job 参数、读取 build 日志、触发参数化构建并轮询结果、落盘汇总。内核不做任何二分判定。
 
-运行本项目前，请阅读[安全说明](SAFETY.zh.md)。
+插件提供四个细粒度工具——`jenkins_job_params`、`jenkins_build`、`jenkins_trigger`、`bisect_save`——以及一个 `/bisect_engine` 命令。命令与 CLI 启动器共用同一份六步引导文案（`bisect_engine/guidance.js`），因此各入口对模型的编排引导完全一致。
 
-<a id="run"></a>
+## 2. 仓库结构
 
-## 运行
+| 路径 | 职责 |
+| --- | --- |
+| `bisect_engine/` | 定制部分：插件（`index.js`、`kernel.js`）、共用引导（`guidance.js`）、CLI 启动器（`cli.mjs`）、可选 overlay（`patch.yml`）、示例输入（`task.json`） |
+| `packages/bundle/web-app/` | Web bundle，默认挂载 `bisect-engine` |
+| `packages/bundle/headless/` | 一次性 headless bundle，为 CLI 启动器挂载 `bisect-engine` |
+| 其余全部 | 上游 DeepSeek Harness `0.1.6-alpha.1` 源码 |
 
-### 通过 `npm` 运行
+提交历史按功能切分，便于追查：
 
-安装 `Node.js`，然后运行：
+1. `chore: import DeepSeek Harness 0.1.6-alpha.1 upstream snapshot` —— 纯上游树，取自 `0d1f50007f9bca3f52b06e1c3074fa14d5fb0720`（MIT，保留 `LICENSE`）。
+2. `feat(plugin): add model-orchestrated bisect_engine plugin` —— 仅定制部分（插件、bundle 挂载、workspace 注册、lockfile link）。
+3. `docs: add bilingual project README` —— 本文档。
+
+## 3. 部署方式
+
+### 前置条件
+
+- Node.js `^22.19 || >=24`
+- pnpm（workspaces）
+- git
+
+### 步骤
 
 ```sh
-npx @deepseek-ai/dsh web
-```
-
-该命令默认会在 `http://127.0.0.1:3080` 启动 Web UI，本机启动时还会用默认浏览器打开页面。通过 SSH 启动时只打印宿主机 URL，因为本地转发地址由 SSH 客户端或编辑器持有。传入 `--no-open` 可仅运行服务器而不打开浏览器。详见 [Web UI 指南](docs/user/guide/index.zh.md)。
-
-<a id="run-from-source"></a>
-
-### 从源码运行
-
-如需从仓库源码运行：
-
-```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
+git clone https://github.com/LeoChangZiheng/dsh_plugin_.git agent-control-plane
+cd agent-control-plane
 pnpm install
 pnpm run build
+```
+
+快照自包含，无需 submodule 或外部 dsh 检出。`pnpm install` 会校准 lockfile，`pnpm run build` 产出各 profile 启动所需的运行时。
+
+### 模型提供方
+
+真实运行从环境变量或仓库根 `.env` 读取 `DEEPSEEK_API_KEY`（及可选的 `DEEPSEEK_BASE_URL`）。将 `DEEPSEEK_BASE_URL` 指向本地 OpenAI 兼容端点即可使用本地模型服务。凭据不进代码与 git。
+
+### Jenkins 凭据
+
+三通道，优先级从高到低；取第一个完整来源，不跨通道混用：
+
+1. 输入字段 `jenkins_user` + `jenkins_token`。
+2. JSON 凭据文件 `{"user","token"}`，路径由输入字段 `jenkins_auth_file` 或环境变量 `JENKINS_AUTH_FILE` 指定。
+3. 环境变量 `JENKINS_USER` / `JENKINS_TOKEN`。
+
+### 结果目录
+
+`bisect_save` 将 `<时间戳>.json` 汇总写入 `resultsDir`，滚动保留最近 10 次。bundle 行按 `DSH_HOME`（未设置时为 `~/.dsh`）解析 `resultsDir` 为 `$DSH_HOME/bisect-results`。如需按本机覆盖，应用可选 overlay：
+
+```sh
+pnpm dsh web --patch bisect_engine/patch.yml
+```
+
+## 4. 调用方式
+
+三种入口运行同一条模型编排链路，使用同一份六步引导。
+
+### 4.1 Web UI 命令
+
+```sh
 pnpm dsh web
 ```
 
-`pnpm run build` 会准备仓库产物。`pnpm dsh web` 会直接使用这些已构建产物，不会重新构建。
+在会话中运行 `/bisect_engine` 并提供 `task.json` 路径。插件在 web bundle 中默认挂载；由模型编排二分定位，结论回报到本会话。
 
-## 社区与支持
+### 4.2 CLI headless 启动器
 
-- 通过 [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 提交反馈或 bug 报告。
-- 为你的插件仓库添加 [`dsh-plugin`](https://github.com/topics/dsh-plugin) 话题，便于被发现。
-- 欢迎加入 DeepSeek Harness 企微群：扫码添加企微小助手并填写入群问卷，完成后小助手会邀请你入群。
+```sh
+node bisect_engine/cli.mjs bisect_engine/task.json
+```
 
-<table>
-  <thead>
-    <tr>
-      <th align="center">企微小助手</th>
-      <th align="center">入群问卷</th>
-      <th align="center">微信公众号</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center"><img src="https://cdn.deepseek.com/harness/readme/community-wecom-assistant.png" alt="DeepSeek Harness 企微小助手二维码" width="180" height="180"></td>
-      <td align="center"><a href="https://trtgsjkv6r.feishu.cn/share/base/form/shrcnIt5twSVdLGD52KJBckGCgg"><img src="https://cdn.deepseek.com/harness/readme/community-wecom-survey.png" alt="DeepSeek Harness 入群问卷二维码" width="180" height="180"></a></td>
-      <td align="center"><img src="https://cdn.deepseek.com/harness/readme/community-wechat-official-account.png" alt="DeepSeek Harness 团队微信公众号二维码" width="180" height="180"></td>
-    </tr>
-  </tbody>
-</table>
+`cli.mjs` 读取任务文件，剔除插件级 `config` 段，拼一条 `pnpm dsh --profile headless` 调用并传入组装后的任务文本。headless bundle 挂载同一插件，因此 CLI 运行完全相同的模型链路。子进程 stdio 直通终端，退出码透传。
 
-## 参与贡献
+### 4.3 SDK（外部编排）
 
-参见 [CONTRIBUTING.md](CONTRIBUTING.zh.md)。
+也可通过 dsh SDK（`sdk` profile，stdio 上的 JSON-RPC）由外部编排器把本 agent 作为一个节点显式调用：外部脚本或图显式初始化会话、发送任务、收集结果。SDK bundle 默认不挂载 `bisect-engine` 行；使用该入口时通过 overlay 挂载。
 
-## 开发
+### 输入契约
 
-请先阅读[开发指南](docs/development.zh.md)与[架构文档](docs/architecture.zh.md)。
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `job_url` | 是 | 携带 `build_id` 的 Jenkins build URL，指向基准失败 build |
+| `failing_test` | 是 | 失败测试用例标识，失败特征归纳的聚焦对象 |
+| `jenkins_user` / `jenkins_token` | 否 | 最高优先级凭据对 |
+| `jenkins_auth_file` | 否 | JSON 凭据文件 `{"user","token"}` 路径，默认取 `JENKINS_AUTH_FILE` |
+| 候选提示 | 否 | 可选提示（承载候选的参数名、有序候选版本/commit、需固定的参数）。未提供时由模型从 job 自行推导 |
+| `config` | 否 | 插件级配置（`probeTimeoutMs`、`resultsDir`）；CLI 在送入模型前剔除该段 |
 
-面向 agent：请遵循 [AGENTS.md](AGENTS.md)。
+示例（`bisect_engine/task.json`）：
 
-## 引用
-
-```bibtex
-@misc{deepseek-harness2026,
-  title={DeepSeek Harness: Everything is a Plugin},
-  author={DeepSeek-AI},
-  year={2026},
-  publisher={GitHub},
-  howpublished={\url{https://github.com/deepseek-ai/deepseek-harness}},
+```json
+{
+  "job_url": "http://172.31.0.3:30080/job/rocr_rocdxg_docker_gfx1201_test/123/",
+  "failing_test": "rocr_dxg_hip_rocrtst/case2/test_hip_api",
+  "config": {
+    "probeTimeoutMs": 600000,
+    "resultsDir": "/home/amd/bisect-results"
+  }
 }
 ```
 
-## 许可证
+### 输出
 
-[MIT](LICENSE)
+`bisect_save` 落盘汇总，包含 guilty 参数、逐轮证据、失败特征一致性说明；模型同时向会话或终端回报结论。
 
-第三方依赖及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+## 5. 版本与许可
+
+- 基于 DeepSeek Harness `0.1.6-alpha.1`，上游提交 `0d1f50007f9bca3f52b06e1c3074fa14d5fb0720`。
+- 上游为 MIT 许可，保留 `LICENSE` 文件。
+- 本仓库是面向特定任务的私有定制快照，不含上游 git 历史。
