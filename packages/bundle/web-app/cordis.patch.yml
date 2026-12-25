@@ -56,6 +56,17 @@
     - id: session-log-download
       name: '@deepseek-ai/dsh-session-log-export'
 
+    # Jenkins bisect engine (granular tools jenkins_job_params / jenkins_build /
+    # jenkins_trigger / bisect_save + `/bisect_engine` command): model-orchestrated
+    # bisection, candidates derived by the model, Jenkins URL probes.
+    # resultsDir follows the same harness home resolution as other plugin rows;
+    # bisect_engine/patch.yml overrides it per developer.
+    - id: bisect-engine
+      name: '@deepseek-ai/dsh-bisect-engine'
+      config:
+        probeTimeoutMs: 600000
+        resultsDir: !!js (process.env.DSH_HOME ?? process.getBuiltinModule('node:os').homedir() + '/.dsh') + '/bisect-results'
+
     # Session-header "Open In..." split button over the host application
     # resolution (macOS/Windows/Linux; a host with no resolved application
     # renders no button). Two halves: the host routes and the browser surface.

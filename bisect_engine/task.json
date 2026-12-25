@@ -1,0 +1,8 @@
+{
+  "job_url": "http://172.31.0.3:30080/job/rocr_rocdxg_docker_gfx1201_test/123/",
+  "failing_test": "rocr_dxg_hip_rocrtst/case2/test_hip_api",
+  "config": {
+    "probeTimeoutMs": 600000,
+    "resultsDir": "/home/amd/bisect-results"
+  }
+}

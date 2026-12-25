@@ -1,0 +1,22 @@
+{
+  "name": "@deepseek-ai/dsh-bisect-engine",
+  "description": "Model-orchestrated Jenkins regression bisect: granular tools (jenkins_job_params / jenkins_build / jenkins_trigger / bisect_save) plus /bisect_engine command; the model derives candidates, assembles parameters, judges failure consistency and confirms the guilty input parameter",
+  "version": "0.1.6-alpha.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-brand": "workspace:^",
+    "@deepseek-ai/dsh-llm": "workspace:^",
+    "@deepseek-ai/dsh-tools": "workspace:^"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:^"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "workspace:^"
+  }
+}

@@ -791,6 +791,22 @@ importers:
         specifier: ^1.49.0
         version: 1.61.1
 
+  bisect_engine:
+    dependencies:
+      '@deepseek-ai/dsh-brand':
+        specifier: workspace:^
+        version: link:../packages/util/brand
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:^
+        version: link:../packages/llm/llm
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:^
+        version: link:../packages/core/tools
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:^
+        version: link:../vendor/cordis
+
   native/system:
     devDependencies:
       '@deepseek-ai/node-addon-system':
@@ -1749,6 +1765,9 @@ importers:
 
   packages/bundle/headless:
     dependencies:
+      '@deepseek-ai/dsh-bisect-engine':
+        specifier: workspace:^
+        version: link:../../../bisect_engine
       '@deepseek-ai/dsh-brand':
         specifier: workspace:^
         version: link:../../util/brand
@@ -1935,6 +1954,9 @@ importers:
       '@deepseek-ai/dsh-app-boot':
         specifier: workspace:^
         version: link:../../boot/app-boot
+      '@deepseek-ai/dsh-bisect-engine':
+        specifier: workspace:^
+        version: link:../../../bisect_engine
       '@deepseek-ai/dsh-client-connection':
         specifier: workspace:^
         version: link:../../client/connection

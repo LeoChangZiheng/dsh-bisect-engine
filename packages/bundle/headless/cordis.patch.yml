@@ -29,3 +29,13 @@
         task: !!js ctx.headlessStartup.task
         sessionId: !!js ctx.headlessStartup.sessionId
         json: !!js ctx.headlessStartup.json
+
+    # Jenkins bisect engine: same granular tools as the web-app bundle, so the
+    # CLI launcher (bisect_engine/cli.mjs) runs the model-orchestrated bisect
+    # through `dsh --profile headless`. resultsDir follows the same harness home
+    # resolution; bisect_engine/patch.yml overrides it per developer.
+    - id: bisect-engine
+      name: '@deepseek-ai/dsh-bisect-engine'
+      config:
+        probeTimeoutMs: 600000
+        resultsDir: !!js (process.env.DSH_HOME ?? process.getBuiltinModule('node:os').homedir() + '/.dsh') + '/bisect-results'

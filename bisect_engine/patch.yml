@@ -1,0 +1,14 @@
+# bisect-engine 插件 overlay：细粒度 Jenkins 工具（模型编排二分定位）+ /bisect_engine 命令
+# web-app bundle 已默认启用 bisect-engine 行（resultsDir 跟随 DSH_HOME，未设置时 ~/.dsh），
+# 直接 pnpm dsh web 即可；本补丁可选，仅用于把 config 覆盖为本机值。
+# 用法（可选）：pnpm dsh web --patch bisect_engine/patch.yml
+# Jenkins 凭据三通道（优先级从高到低）：输入字段 jenkins_user/jenkins_token >
+# 凭据文件（字段 jenkins_auth_file 或环境变量 JENKINS_AUTH_FILE 指定路径，JSON {"user","token"}）>
+# 环境变量 JENKINS_USER/JENKINS_TOKEN。凭据不进代码与 git。
+# 注意：id 目标的 config 覆盖是整段替换，新增配置键要同步到 bundle 行。
+- id: bisect-engine
+  config:
+    # 单轮探测超时毫秒（排队 + 完整 pipeline 时长余量）；工具层不声明 timeoutMs
+    probeTimeoutMs: 600000
+    # 汇总落盘目录（<时间戳>.json），滚动保留最近 10 次
+    resultsDir: '/home/amd/bisect-results'

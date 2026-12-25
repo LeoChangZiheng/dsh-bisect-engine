@@ -40,6 +40,7 @@
     }
   },
   "dependencies": {
+    "@deepseek-ai/dsh-bisect-engine": "workspace:^",
     "@deepseek-ai/dsh-brand": "workspace:^",
     "@deepseek-ai/dsh-cmdline": "workspace:^",
     "@deepseek-ai/dsh-util-values": "workspace:^",
